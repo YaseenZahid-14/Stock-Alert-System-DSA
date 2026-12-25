@@ -1,6 +1,5 @@
 import java.util.ArrayList;
 import java.util.List;
-import java.time.LocalDate;
 
 public class SaleQueue {
 
@@ -39,3 +38,4 @@ public class SaleQueue {
 
         return sales;
     }
+}

@@ -1,5 +1,4 @@
 import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 
 public class Sale {
 
@@ -8,14 +7,14 @@ public class Sale {
     private double unitPrice;
     private double totalAmount;
     private LocalDateTime dateTime;
-public Sale(String productName, int quantity,
-                double unitPrice) {
+public Sale(String itemsname, int numofproducts,
+                double perpiecevale) {
 
-        this.productName = productName;
-        this.quantity = quantity;
-        this.unitPrice = unitPrice;
+        this.productName = itemsname;
+        this.quantity = numofproducts;
+        this.unitPrice = perpiecevale;
 
-        this.totalAmount = quantity * unitPrice;
+        this.totalAmount = numofproducts * perpiecevale;
         this.dateTime = LocalDateTime.now();
     }
 
@@ -38,3 +37,4 @@ public Sale(String productName, int quantity,
     public LocalDateTime getDateTime() {
         return dateTime;
     }
+}

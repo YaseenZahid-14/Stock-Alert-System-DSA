@@ -11,6 +11,7 @@ public class InventoryStockAlertSystem extends JFrame {
     private AlertQueue alerts = new AlertQueue();
     private ActivityStack activities = new ActivityStack();
     private SaleQueue sales = new SaleQueue();
+    private double todaySales = 0.0;
 
     private JTextField nameField = new JTextField(9);
     private JTextField categoryField = new JTextField(9);
@@ -449,8 +450,9 @@ JOptionPane.showMessageDialog(
                 soldQuantity * p.getPrice();
 
             p.reduceQuantity(soldQuantity);
+            todaySales += total;
 
-            Sale sale = new Sale(
+            sales sale = new sales(
                 p.getName(),
                 soldQuantity,
                 p.getPrice()
@@ -649,19 +651,19 @@ JOptionPane.showMessageDialog(
 
         text.append(
             "Rs. " + String.format(
-                "%,.2f", sales.getTodaySales()
+                "%,.2f", todaySales
             )
         );
 
         text.append("\n\nSALES HISTORY\n");
 
-        List<Sale> allSales = sales.getAll();
+        List<sales> allSales = sales.getAll();
 
         if (allSales.isEmpty()) {
             text.append("No sales yet.\n");
         }
 
-        for (Sale sale : allSales) {
+        for (sales sale : allSales) {
             text.append(sale.toString()).append("\n");
         }
 
@@ -725,7 +727,7 @@ JOptionPane.showMessageDialog(
         dailySalesLabel.setText(
             "Today's Sales: Rs. "
             + String.format(
-                "%,.2f", sales.getTodaySales()
+                "%,.2f", todaySales
             )
         );
     }
