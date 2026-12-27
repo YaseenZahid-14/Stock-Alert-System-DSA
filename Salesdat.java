@@ -1,7 +1,7 @@
 import java.util.ArrayList;
 import java.util.List;
 
-public class SaleQueue {
+public class Salesdat {
 
     private class Node {
         Sale data;

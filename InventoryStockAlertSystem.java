@@ -10,7 +10,7 @@ public class InventoryStockAlertSystem extends JFrame {
     private ProductLinkedList products = new ProductLinkedList();
     private AlertQueue alerts = new AlertQueue();
     private ActivityStack activities = new ActivityStack();
-    private SaleQueue sales = new SaleQueue();
+    private Salesdat sales = new Salesdat();
     private double todaySales = 0.0;
 
     private JTextField nameField = new JTextField(9);
