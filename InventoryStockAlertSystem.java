@@ -256,6 +256,7 @@ public class InventoryStockAlertSystem extends JFrame {
 
             double total = soldQuantity * p.getPrice();
             p.reduceQuantity(soldQuantity);
+            todaySales += total;
 
             Sale sale = new Sale(p.getName(), soldQuantity, p.getPrice());
             sales.enqueue(sale);
@@ -363,6 +364,7 @@ public class InventoryStockAlertSystem extends JFrame {
         StringBuilder text = new StringBuilder();
 
         text.append("TODAY'S TOTAL SALES\n");
+
         text.append("Rs. ").append(String.format("%,.2f", sales.getTodaySales()));
         text.append("\n\nSALES HISTORY\n");
 
@@ -386,6 +388,7 @@ public class InventoryStockAlertSystem extends JFrame {
                 this, new JScrollPane(area), "Daily Sales & History",
                 JOptionPane.INFORMATION_MESSAGE);
     }
+
 
     private void refreshTable(Product[] list) {
         model.setRowCount(0);
@@ -454,6 +457,7 @@ class ProductLinkedList {
 
         Node(Product data) {
             this.data = data;
+       
         }
     }
 
@@ -563,6 +567,7 @@ class Sale {
 
     double getTotal() {
         return quantity * unitPrice;
+
     }
 
     @Override

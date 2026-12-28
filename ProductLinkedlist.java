@@ -1,5 +1,5 @@
 
-public class ProductLinkedList {
+public class ProductLinkedlist {
 
     private class Node {
         Product data;
