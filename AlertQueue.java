@@ -39,4 +39,9 @@ public class AlertQueue {
 
         return alerts;
     }
+
+    public void clear() {
+        front = null;
+        rear = null;
+    }
 }

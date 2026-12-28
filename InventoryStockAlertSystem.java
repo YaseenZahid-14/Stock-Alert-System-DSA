@@ -1,745 +1,377 @@
-import javax.swing.*;
-import javax.swing.table.DefaultTableModel;
-import java.awt.*;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
-public class InventoryStockAlertSystem extends JFrame {
+public class InventoryStockAlertSystem {
 
     private static final int LOW_LIMIT = 5;
 
-    private ProductLinkedList products = new ProductLinkedList();
-    private AlertQueue alerts = new AlertQueue();
-    private ActivityStack activities = new ActivityStack();
-    private Salesdat sales = new Salesdat();
+    private final ProductLinkedList products = new ProductLinkedList();
+    private final AlertQueue alerts = new AlertQueue();
+    private final ActivityStack activities = new ActivityStack();
+    private final Salesdat sales = new Salesdat();
     private double todaySales = 0.0;
 
-    private JTextField nameField = new JTextField(9);
-    private JTextField categoryField = new JTextField(9);
-    private JTextField priceField = new JTextField(6);
-    private JTextField quantityField = new JTextField(4);
-
-    private JTextField searchField = new JTextField(10);
-    private JTextField sellField = new JTextField(4);
-
-    private JLabel productLabel =
-        new JLabel("Total Products: 0");
-
-    private JLabel dailySalesLabel =
-        new JLabel("Today's Sales: Rs. 0.00");
-
-    private DefaultTableModel model =
-        new DefaultTableModel(
-            new String[]{
-                "ID", "Product", "Category",
-                "Price", "Quantity", "Status"
-            }, 0
-        ) {
-            public boolean isCellEditable(int row, int col) {
-                return false;
-            }
-        };
-
-    private JTable table = new JTable(model);
-
-    public InventoryStockAlertSystem() {
-
-        setTitle("Supermarket Inventory System");
-
-        setSize(1050, 650);
-
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-
-        setLocationRelativeTo(null);
-
-        buildGUI();
-
-        refreshTable(products.toArray());
+    public static void main(String[] args) throws IOException {
+        int port = args.length == 0 ? 8080 : Integer.parseInt(args[0]);
+        new InventoryStockAlertSystem().startServer(port);
     }
 
-    private void buildGUI() {
-
-        JPanel root = new JPanel(new BorderLayout(10, 10));
-
-        root.setBorder(
-            BorderFactory.createEmptyBorder(15, 15, 15, 15)
-        );
-
-        root.setBackground(new Color(240, 244, 249));
-
-        setContentPane(root);
-
-        JLabel title = new JLabel(
-            "SUPERMARKET INVENTORY & STOCK ALERT SYSTEM"
-        );
-
-        title.setFont(
-            new Font("Arial", Font.BOLD, 20)
-        );
-
-        JPanel header = new JPanel(new GridLayout(2, 1));
-
-        header.setOpaque(false);
-
-        header.add(title);
-
-        JPanel stats = new JPanel(
-            new FlowLayout(FlowLayout.LEFT, 20, 5)
-        );
-
-        stats.setOpaque(false);
-
-        stats.add(productLabel);
-        stats.add(dailySalesLabel);
-
-        header.add(stats);
-
-        root.add(header, BorderLayout.NORTH);
-
-        JPanel center = new JPanel(new BorderLayout(10, 10));
-
-        center.setOpaque(false);
-
-        center.add(createAddPanel(), BorderLayout.NORTH);
-
-        table.setRowHeight(28);
-
-        center.add(new JScrollPane(table), BorderLayout.CENTER);
-
-        root.add(center, BorderLayout.CENTER);
-
-        root.add(createButtons(), BorderLayout.SOUTH);
-        
+    private void startServer(int port) throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
+        server.createContext("/api/", this::handleApi);
+        server.createContext("/", this::serveFrontend);
+        server.start();
+        System.out.println("Stock Alert System: http://localhost:" + port);
     }
 
-    private JPanel createAddPanel() {
-
-        JPanel panel = new JPanel(
-            new FlowLayout(FlowLayout.LEFT, 8, 10)
-        );
-
-        panel.setBorder(
-            BorderFactory.createTitledBorder("Add New Product")
-        );
-
-        panel.setBackground(Color.WHITE);
-
-        panel.add(new JLabel("Name:"));
-        panel.add(nameField);
-
-        panel.add(new JLabel("Category:"));
-        panel.add(categoryField);
-
-        panel.add(new JLabel("Price:"));
-        panel.add(priceField);
-
-        panel.add(new JLabel("Quantity:"));
-        panel.add(quantityField);
-
-        JButton add = new JButton("Add Product");
-
-        add.addActionListener(e -> addProduct());
-
-        panel.add(add);
-
-        return panel;
-    }
-
-   
-    private JPanel createButtons() {
-
-        JPanel panel = new JPanel(
-            new GridLayout(3, 1, 5, 5)
-        );
-
-        panel.setOpaque(false);
-
-        // Checkout section
-
-        JPanel checkout = new JPanel(
-            new FlowLayout(FlowLayout.LEFT)
-        );
-
-        checkout.setBorder(
-            BorderFactory.createTitledBorder("Cashier Checkout")
-        );
-
-        checkout.add(new JLabel("Purchased Quantity:"));
-        checkout.add(sellField);
-
-        JButton sell = new JButton("Sell Product");
-
-        sell.addActionListener(e -> sellProduct());
-
-        checkout.add(sell);
-
-        panel.add(checkout);
-
-        // Inventory buttons
-
-        JPanel row1 = new JPanel(
-            new FlowLayout(FlowLayout.LEFT)
-        );
-
-        JButton remove = new JButton("Remove Product");
-        JButton view = new JButton("View All");
-        JButton low = new JButton("Low Stock");
-        JButton out = new JButton("Out of Stock");
-
-        // UPDATE STOCK BUTTON
-        JButton updateStock = new JButton("Update Existing Stock");
-
-        remove.addActionListener(e -> removeProduct());
-
-        view.addActionListener(
-            e -> refreshTable(products.toArray())
-        );
-
-        low.addActionListener(
-            e -> filterProducts("LOW STOCK")
-        );
-
-        out.addActionListener(
-            e -> filterProducts("OUT OF STOCK")
-        );
-
-        // Update stock action listener
-        updateStock.addActionListener(
-            e -> updateExistingStock()
-        );
-
-        row1.add(remove);
-        row1.add(view);
-        row1.add(low);
-        row1.add(out);
-        row1.add(updateStock);
-
-        panel.add(row1);
-
-        // Search and history buttons
-
-        JPanel row2 = new JPanel(
-            new FlowLayout(FlowLayout.LEFT)
-        );
-
-        row2.add(new JLabel("Search:"));
-        row2.add(searchField);
-
-        JButton search = new JButton("Search");
-        JButton sortName = new JButton("Sort by Name");
-        JButton sortQty = new JButton("Sort by Quantity");
-        JButton history = new JButton("Sales & Alert History");
-
-        search.addActionListener(e -> searchProduct());
-
-        sortName.addActionListener(
-            e -> sortProducts(true)
-        );
-
-        sortQty.addActionListener(
-            e -> sortProducts(false)
-        );
-
-        history.addActionListener(
-            e -> showHistory()
-        );
-
-        row2.add(search);
-        row2.add(sortName);
-        row2.add(sortQty);
-        row2.add(history);
-
-        panel.add(row2);
-
-        return panel;
-    }
-
-    // ADD PRODUCT
-
-    private void addProduct() {
+    private void handleApi(HttpExchange exchange) throws IOException {
+        String origin = exchange.getRequestHeaders().getFirst("Origin");
+        if (origin != null
+                && (origin.equals("null")
+                    || origin.matches("^https?://(localhost|127\\.0\\.0\\.1)(:\\d+)?$"))) {
+            exchange.getResponseHeaders().set("Access-Control-Allow-Origin", origin);
+            exchange.getResponseHeaders().set("Vary", "Origin");
+            exchange.getResponseHeaders().set("Access-Control-Allow-Headers", "Content-Type");
+            exchange.getResponseHeaders().set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+        }
+        if ("OPTIONS".equalsIgnoreCase(exchange.getRequestMethod())) {
+            exchange.sendResponseHeaders(204, -1);
+            exchange.close();
+            return;
+        }
 
         try {
+            String method = exchange.getRequestMethod();
+            String path = exchange.getRequestURI().getPath();
+            String query = exchange.getRequestURI().getRawQuery();
 
-            String name = nameField.getText().trim();
-
-            String category = categoryField.getText().trim();
-
-            double price = Double.parseDouble(
-                priceField.getText().trim()
-            );
-
-            int quantity = Integer.parseInt(
-                quantityField.getText().trim()
-            );
-
-            if (name.isEmpty() || category.isEmpty()
-                    || price < 0 || quantity < 0) {
-
-                throw new IllegalArgumentException();
-            }
-
-            if (products.searchByName(name) != null) {
-
-                JOptionPane.showMessageDialog(
-                    this, "Product already exists!"
+            if (method.equals("GET") && path.equals("/api/products")) {
+                String search = queryValue(query, "search");
+                String filter = queryValue(query, "filter");
+                String sort = queryValue(query, "sort");
+                Product[] result = search == null || search.isEmpty()
+                    ? products.toArray()
+                    : searchProducts(search);
+                if (filter != null && !filter.isEmpty()) {
+                    result = filterProducts(result, filter);
+                }
+                if ("name".equals(sort) || "quantity".equals(sort)) {
+                    result = sortProducts(result, "name".equals(sort));
+                }
+                sendJson(exchange, 200, productsJson(result));
+            } else if (method.equals("POST") && path.equals("/api/products")) {
+                String body = readBody(exchange);
+                Product product = addProduct(
+                    jsonString(body, "name"),
+                    jsonString(body, "category"),
+                    jsonDouble(body, "price"),
+                    jsonInt(body, "quantity")
                 );
-
-                return;
+                sendJson(exchange, 201, productJson(product));
+            } else if (method.equals("DELETE") && path.startsWith("/api/products/")) {
+                int id = pathId(path);
+                if (!removeProduct(id)) {
+                    sendError(exchange, 404, "Product not found.");
+                } else {
+                    sendJson(exchange, 200, "{\"success\":true}");
+                }
+            } else if (method.equals("POST") && path.matches("/api/products/[0-9]+/stock")) {
+                int id = pathId(path);
+                Product product = updateExistingStock(id, jsonInt(readBody(exchange), "quantity"));
+                sendJson(exchange, 200, productJson(product));
+            } else if (method.equals("POST") && path.matches("/api/products/[0-9]+/sell")) {
+                int id = pathId(path);
+                double total = sellProduct(id, jsonInt(readBody(exchange), "quantity"));
+                sendJson(exchange, 200, "{\"total\":" + total + "}");
+            } else if (method.equals("GET") && path.equals("/api/overview")) {
+                sendJson(exchange, 200, overviewJson());
+            } else if (method.equals("GET") && path.equals("/api/history")) {
+                sendJson(exchange, 200, historyJson());
+            } else if (method.equals("DELETE") && path.equals("/api/history/alerts")) {
+                alerts.clear();
+                activities.push("Cleared stock alert history");
+                sendJson(exchange, 200, "{\"success\":true}");
+            } else {
+                sendError(exchange, 404, "API route not found.");
             }
-
-            Product p = new Product(
-                name, category, price, quantity
-            );
-
-            products.add(p);
-
-            activities.push("Added product: " + name);
-
-            checkStock(name, quantity);
-
-            nameField.setText("");
-            categoryField.setText("");
-            priceField.setText("");
-            quantityField.setText("");
-
-            refreshTable(products.toArray());
-
+        } catch (IllegalArgumentException e) {
+            sendError(exchange, 400, e.getMessage());
         } catch (Exception e) {
-
-            JOptionPane.showMessageDialog(
-                this,
-                "Enter valid product details and values."
-            );
+            e.printStackTrace(System.err);
+            sendError(exchange, 500, "The request could not be completed.");
         }
     }
 
-    // UPDATE EXISTING STOCK METHOD (FIXED & INTEGRATED)
-
-    private void updateExistingStock() {
-
-        int row = table.getSelectedRow();
-
-        if (row == -1) {
-
-            JOptionPane.showMessageDialog(
-                this,
-                "Please select a product first!"
-            );
-
-            return;
+    private Product addProduct(String name, String category,
+                               double price, int quantity) {
+        name = name.trim();
+        category = category.trim();
+        if (name.isEmpty() || category.isEmpty() || price < 0 || quantity < 0) {
+            throw new IllegalArgumentException("Enter valid product details and values.");
+        }
+        if (products.searchByName(name) != null) {
+            throw new IllegalArgumentException("Product already exists.");
         }
 
-        int id = Integer.parseInt(
-            model.getValueAt(row, 0).toString()
-        );
+        Product product = new Product(name, category, price, quantity);
+        products.add(product);
+        activities.push("Added product: " + name);
+        checkStock(name, quantity);
+        return product;
+    }
 
+    private Product updateExistingStock(int id, int quantity) {
         Product product = products.findById(id);
-
         if (product == null) {
-            return;
+            throw new IllegalArgumentException("Product not found.");
+        }
+        if (quantity <= 0) {
+            throw new IllegalArgumentException("Enter a quantity greater than zero.");
         }
 
-        String input = JOptionPane.showInputDialog(
-            this,
-            "Product: " + product.getName()
-            + "\nCurrent Stock: " + product.getQuantity()
-            + "\n\nEnter New Stock Quantity to Add:"
-        );
-
-        if (input == null) {
-            return;
-        }
-
-        try {
-
-            int newQuantity = Integer.parseInt(input.trim());
-
-            if (newQuantity <= 0) {
-
-                JOptionPane.showMessageDialog(
-                    this,
-                    "Enter a quantity greater than zero!"
-                );
-
-                return;
-            }
-
-            int oldStock = product.getQuantity();
-            
-            
-
-
-          // Add new quantity to existing stock
-product. addQuantity(newQuantity);
-
-int updatedStock = product.getQuantity();
-
-activities.push(
-    "Stock updated: " + product.getName()
-    + " | Added: " + newQuantity
-    + " | New Stock: " + updatedStock
-);
-
-checkStock(product.getName(), updatedStock);
-
-refreshTable(products.toArray());
-
-JOptionPane.showMessageDialog(
-    this,
-    "STOCK UPDATED SUCCESSFULLY!"
-    + "\n\nProduct: " + product.getName()
-    + "\nPrevious Stock: " + oldStock
-    + "\nAdded Quantity: " + newQuantity
-    + "\nUpdated Stock: " + updatedStock
-);
-        } catch (NumberFormatException e) {
-
-            JOptionPane.showMessageDialog(
-                this,
-                "Please enter a valid whole number!"
-            );
-        }
+        product.addQuantity(quantity);
+        activities.push("Stock updated: " + product.getName()
+            + " | Added: " + quantity
+            + " | New Stock: " + product.getQuantity());
+        checkStock(product.getName(), product.getQuantity());
+        return product;
     }
 
-    // SELL PRODUCT / CHECKOUT
-
-    private void sellProduct() {
-
-        int row = table.getSelectedRow();
-
-        if (row == -1) {
-
-            JOptionPane.showMessageDialog(
-                this, "Please select a product first!"
-            );
-
-            return;
+    private double sellProduct(int id, int soldQuantity) {
+        Product product = products.findById(id);
+        if (product == null) {
+            throw new IllegalArgumentException("Product not found.");
+        }
+        if (soldQuantity <= 0) {
+            throw new IllegalArgumentException("Enter a valid sale quantity.");
+        }
+        if (soldQuantity > product.getQuantity()) {
+            throw new IllegalArgumentException(
+                "Not enough stock. Available: " + product.getQuantity());
         }
 
-        try {
-
-            int id = Integer.parseInt(
-                model.getValueAt(row, 0).toString()
-            );
-
-            int soldQuantity = Integer.parseInt(
-                sellField.getText().trim()
-            );
-
-            if (soldQuantity <= 0) {
-                throw new NumberFormatException();
-            }
-
-            Product p = products.findById(id);
-
-            if (p == null) {
-                return;
-            }
-
-            if (soldQuantity > p.getQuantity()) {
-
-                JOptionPane.showMessageDialog(
-                    this,
-                    "Not enough stock! Available: "
-                    + p.getQuantity()
-                );
-
-                return;
-            }
-
-            double total =
-                soldQuantity * p.getPrice();
-
-            p.reduceQuantity(soldQuantity);
-            todaySales += total;
-
-            sales sale = new sales(
-                p.getName(),
-                soldQuantity,
-                p.getPrice()
-            );
-
-            sales.enqueue(sale);
-
-            activities.push(
-                "Sold " + soldQuantity
-                + " x " + p.getName()
-            );
-
-            checkStock(
-                p.getName(),
-                p.getQuantity()
-            );
-
-            sellField.setText("");
-
-            refreshTable(products.toArray());
-
-            JOptionPane.showMessageDialog(
-                this,
-                "SALE COMPLETED\n\n"
-                + "Product: " + p.getName()
-                + "\nQuantity Sold: " + soldQuantity
-                + "\nUnit Price: Rs. " + p.getPrice()
-                + "\nTotal Bill: Rs. " + total
-                + "\nRemaining Stock: " + p.getQuantity(),
-                "Customer Receipt",
-                JOptionPane.INFORMATION_MESSAGE
-            );
-
-        } catch (NumberFormatException e) {
-
-            JOptionPane.showMessageDialog(
-                this, "Enter a valid sale quantity!"
-            );
-        }
+        double total = soldQuantity * product.getPrice();
+        product.reduceQuantity(soldQuantity);
+        todaySales += total;
+        Sale sale = new Sale(product.getName(), soldQuantity, product.getPrice());
+        sales.enqueue(sale);
+        activities.push("Sold " + soldQuantity + " x " + product.getName());
+        checkStock(product.getName(), product.getQuantity());
+        return total;
     }
-
-    // AUTOMATIC STOCK ALERTS
 
     private void checkStock(String name, int quantity) {
-
         if (quantity == 0) {
-
-            String message =
-                "OUT OF STOCK: " + name;
-
-            alerts.enqueue(message);
-
-            JOptionPane.showMessageDialog(
-                this, message, "Stock Alert",
-                JOptionPane.WARNING_MESSAGE
-            );
-
+            alerts.enqueue("OUT OF STOCK: " + name);
         } else if (quantity <= LOW_LIMIT) {
-
-            String message =
-                "LOW STOCK: " + name
-                + " - Remaining: " + quantity;
-
-            alerts.enqueue(message);
-
-            JOptionPane.showMessageDialog(
-                this, message, "Stock Alert",
-                JOptionPane.WARNING_MESSAGE
-            );
+            alerts.enqueue("LOW STOCK: " + name + " - Remaining: " + quantity);
         }
     }
 
-    // REMOVE PRODUCT
-
-    private void removeProduct() {
-
-        int row = table.getSelectedRow();
-
-        if (row == -1) {
-            JOptionPane.showMessageDialog(
-                this, "Select a product first!"
-            );
-            return;
+    private boolean removeProduct(int id) {
+        Product product = products.findById(id);
+        if (product == null || !products.removeById(id)) {
+            return false;
         }
-
-        int id = Integer.parseInt(
-            model.getValueAt(row, 0).toString()
-        );
-
-        String name = model.getValueAt(row, 1).toString();
-
-        int confirm = JOptionPane.showConfirmDialog(
-            this,
-            "Remove " + name + "?",
-            "Confirm",
-            JOptionPane.YES_NO_OPTION
-        );
-
-        if (confirm == JOptionPane.YES_OPTION) {
-
-            products.removeById(id);
-
-            activities.push("Removed product: " + name);
-
-            refreshTable(products.toArray());
-        }
+        activities.push("Removed product: " + product.getName());
+        return true;
     }
 
-    // SEARCH PRODUCT
-
-    private void searchProduct() {
-
-        String name = searchField.getText().trim();
-
-        Product p = products.searchByName(name);
-
-        if (p == null) {
-
-            JOptionPane.showMessageDialog(
-                this, "Product not found!"
-            );
-
-            return;
-        }
-
-        refreshTable(new Product[]{p});
+    private Product[] searchProducts(String name) {
+        Product product = products.searchByName(name);
+        return product == null ? new Product[0] : new Product[]{product};
     }
 
-    // FILTER PRODUCTS
-
-    private void filterProducts(String status) {
-
-        Product[] all = products.toArray();
-
-        java.util.ArrayList<Product> result =
-            new java.util.ArrayList<>();
-
-        for (Product p : all) {
-
-            if (p.getStatus().equals(status)) {
-                result.add(p);
+    private Product[] filterProducts(Product[] all, String status) {
+        List<Product> result = new ArrayList<>();
+        for (Product product : all) {
+            if (product.getStatus().equalsIgnoreCase(status)) {
+                result.add(product);
             }
         }
-
-        refreshTable(
-            result.toArray(new Product[0])
-        );
+        return result.toArray(new Product[0]);
     }
 
-    // BUBBLE SORT
-
-    private void sortProducts(boolean byName) {
-
-        Product[] arr = products.toArray();
-
-        for (int i = 0; i < arr.length - 1; i++) {
-
-            for (int j = 0; j < arr.length - i - 1; j++) {
-
-                boolean swap;
-
-                if (byName) {
-
-                    swap = arr[j].getName()
-                        .compareToIgnoreCase(
-                            arr[j + 1].getName()
-                        ) > 0;
-
-                } else {
-
-                    swap = arr[j].getQuantity()
-                        > arr[j + 1].getQuantity();
-                }
-
+    private Product[] sortProducts(Product[] list, boolean byName) {
+        for (int i = 0; i < list.length - 1; i++) {
+            for (int j = 0; j < list.length - i - 1; j++) {
+                boolean swap = byName
+                    ? list[j].getName().compareToIgnoreCase(list[j + 1].getName()) > 0
+                    : list[j].getQuantity() > list[j + 1].getQuantity();
                 if (swap) {
-
-                    Product temp = arr[j];
-
-                    arr[j] = arr[j + 1];
-
-                    arr[j + 1] = temp;
+                    Product temporary = list[j];
+                    list[j] = list[j + 1];
+                    list[j + 1] = temporary;
                 }
             }
         }
-
-        refreshTable(arr);
+        return list;
     }
 
-    // SALES AND ALERT HISTORY
-
-    private void showHistory() {
-
-        StringBuilder text = new StringBuilder();
-
-        text.append("TODAY'S TOTAL SALES\n");
-
-        text.append(
-            "Rs. " + String.format(
-                "%,.2f", todaySales
-            )
-        );
-
-        text.append("\n\nSALES HISTORY\n");
-
-        List<sales> allSales = sales.getAll();
-
-        if (allSales.isEmpty()) {
-            text.append("No sales yet.\n");
+    private String overviewJson() {
+        Product[] all = products.toArray();
+        int lowStock = 0;
+        for (Product product : all) {
+            if (!"AVAILABLE".equals(product.getStatus())) {
+                lowStock++;
+            }
         }
-
-        for (sales sale : allSales) {
-            text.append(sale.toString()).append("\n");
-        }
-
-        text.append("\nSTOCK ALERT HISTORY\n");
-
-        List<String> allAlerts = alerts.getAll();
-
-        if (allAlerts.isEmpty()) {
-            text.append("No alerts yet.\n");
-        }
-
-        for (String alert : allAlerts) {
-            text.append(alert).append("\n");
-        }
-
-        text.append("\nRECENT ACTIVITY\n");
-
-        List<String> allActivities =
-            activities.getAll();
-
-        for (String activity : allActivities) {
-            text.append(activity).append("\n");
-        }
-
-        JTextArea area = new JTextArea(
-            text.toString(), 20, 60
-        );
-
-        area.setEditable(false);
-
-        JOptionPane.showMessageDialog(
-            this,
-            new JScrollPane(area),
-            "Daily Sales & History",
-            JOptionPane.INFORMATION_MESSAGE
-        );
+        return "{\"productCount\":" + products.size()
+            + ",\"lowStockCount\":" + lowStock
+            + ",\"todaySales\":" + todaySales + "}";
     }
 
-    // REFRESH TABLE AND DAILY TOTAL
-
-    private void refreshTable(Product[] list) {
-
-        model.setRowCount(0);
-
-        for (Product p : list) {
-
-            model.addRow(new Object[]{
-                p.getId(),
-                p.getName(),
-                p.getCategory(),
-                "Rs. " + p.getPrice(),
-                p.getQuantity(),
-                p.getStatus()
-            });
+    private String historyJson() {
+        StringBuilder json = new StringBuilder("{\"sales\":[");
+        List<Sale> allSales = sales.getAll();
+        for (int i = 0; i < allSales.size(); i++) {
+            if (i > 0) json.append(',');
+            Sale sale = allSales.get(i);
+            json.append("{\"productName\":\"").append(escape(sale.getProductName()))
+                .append("\",\"quantity\":").append(sale.getQuantity())
+                .append(",\"unitPrice\":").append(sale.getUnitPrice())
+                .append(",\"totalAmount\":").append(sale.getTotalAmount())
+                .append(",\"dateTime\":\"").append(escape(sale.getDateTime().toString()))
+                .append("\"}");
         }
-
-        productLabel.setText(
-            "Total Products: " + products.size()
-        );
-
-        dailySalesLabel.setText(
-            "Today's Sales: Rs. "
-            + String.format(
-                "%,.2f", todaySales
-            )
-        );
+        json.append("],\"alerts\":[");
+        appendStrings(json, alerts.getAll());
+        json.append("],\"activities\":[");
+        appendStrings(json, activities.getAll());
+        return json.append("],\"todaySales\":").append(todaySales).append('}').toString();
     }
 
-    public static void main(String[] args) {
+    private void appendStrings(StringBuilder json, List<String> values) {
+        for (int i = 0; i < values.size(); i++) {
+            if (i > 0) json.append(',');
+            json.append('"').append(escape(values.get(i))).append('"');
+        }
+    }
 
-        SwingUtilities.invokeLater(() -> {
+    private String productsJson(Product[] list) {
+        StringBuilder json = new StringBuilder("[");
+        for (int i = 0; i < list.length; i++) {
+            if (i > 0) json.append(',');
+            json.append(productJson(list[i]));
+        }
+        return json.append(']').toString();
+    }
 
-            InventoryStockAlertSystem app =
-                new InventoryStockAlertSystem();
+    private String productJson(Product product) {
+        return "{\"id\":" + product.getId()
+            + ",\"name\":\"" + escape(product.getName())
+            + "\",\"category\":\"" + escape(product.getCategory())
+            + "\",\"price\":" + product.getPrice()
+            + ",\"quantity\":" + product.getQuantity()
+            + ",\"status\":\"" + product.getStatus() + "\"}";
+    }
 
-            app.setVisible(true);
-        });
+    private void serveFrontend(HttpExchange exchange) throws IOException {
+        if (!"GET".equals(exchange.getRequestMethod())) {
+            sendError(exchange, 405, "Only GET is supported.");
+            return;
+        }
+        String path = exchange.getRequestURI().getPath();
+        Path root = Paths.get(System.getProperty("user.dir")).toAbsolutePath().normalize();
+        Path file = root.resolve(path.equals("/") ? "index.html" : path.substring(1)).normalize();
+        if (!file.startsWith(root) || !Files.isRegularFile(file)) {
+            sendError(exchange, 404, "Frontend file not found.");
+            return;
+        }
+        String contentType = file.toString().endsWith(".html")
+            ? "text/html; charset=UTF-8" : "text/plain; charset=UTF-8";
+        byte[] response = Files.readAllBytes(file);
+        exchange.getResponseHeaders().set("Content-Type", contentType);
+        exchange.sendResponseHeaders(200, response.length);
+        exchange.getResponseBody().write(response);
+        exchange.close();
+    }
+
+    private String readBody(HttpExchange exchange) throws IOException {
+        return new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+    }
+
+    private int pathId(String path) {
+        String[] parts = path.split("/");
+        try {
+            return Integer.parseInt(parts[3]);
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("Invalid product ID.");
+        }
+    }
+
+    private String queryValue(String query, String key) {
+        if (query == null) return null;
+        for (String part : query.split("&")) {
+            String[] pair = part.split("=", 2);
+            if (pair.length == 2 && pair[0].equals(key)) {
+                return URLDecoder.decode(pair[1], StandardCharsets.UTF_8);
+            }
+        }
+        return null;
+    }
+
+    private String jsonString(String json, String key) {
+        Matcher matcher = Pattern.compile("\"" + Pattern.quote(key)
+            + "\"\\s*:\\s*\"((?:\\\\.|[^\"])*)\"").matcher(json);
+        if (!matcher.find()) {
+            throw new IllegalArgumentException(key + " is required.");
+        }
+        return matcher.group(1).replace("\\\"", "\"")
+            .replace("\\\\", "\\").trim();
+    }
+
+    private double jsonDouble(String json, String key) {
+        Matcher matcher = Pattern.compile("\"" + Pattern.quote(key)
+            + "\"\\s*:\\s*(-?[0-9]+(?:\\.[0-9]+)?)").matcher(json);
+        if (!matcher.find()) throw new IllegalArgumentException(key + " must be a number.");
+        try {
+            double value = Double.parseDouble(matcher.group(1));
+            if (!Double.isFinite(value)) throw new NumberFormatException();
+            return value;
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(key + " must be a valid number.");
+        }
+    }
+
+    private int jsonInt(String json, String key) {
+        Matcher matcher = Pattern.compile("\"" + Pattern.quote(key)
+            + "\"\\s*:\\s*(-?[0-9]+)").matcher(json);
+        if (!matcher.find()) throw new IllegalArgumentException(key + " must be a whole number.");
+        try {
+            return Integer.parseInt(matcher.group(1));
+        } catch (NumberFormatException e) {
+            throw new IllegalArgumentException(key + " is outside the valid range.");
+        }
+    }
+
+    private void sendJson(HttpExchange exchange, int status, String json) throws IOException {
+        byte[] response = json.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().set("Content-Type", "application/json; charset=UTF-8");
+        exchange.sendResponseHeaders(status, response.length);
+        exchange.getResponseBody().write(response);
+        exchange.close();
+    }
+
+    private void sendError(HttpExchange exchange, int status, String message) throws IOException {
+        sendJson(exchange, status, "{\"error\":\"" + escape(message) + "\"}");
+    }
+
+    private String escape(String value) {
+        return value.replace("\\", "\\\\")
+            .replace("\"", "\\\"")
+            .replace("\n", "\\n")
+            .replace("\r", "\\r");
     }
 }

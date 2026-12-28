@@ -37,4 +37,13 @@ public Sale(String itemsname, int numofproducts,
     public LocalDateTime getDateTime() {
         return dateTime;
     }
+
+    @Override
+    public String toString() {
+        return productName
+            + " | Quantity: " + quantity
+            + " | Unit Price: Rs. " + unitPrice
+            + " | Total: Rs. " + totalAmount
+            + " | " + dateTime;
+    }
 }

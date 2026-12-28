@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MUNAFA | Smart Inventory &amp; Stock Management</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #171C19;
+      --panel: #222B25;
+      --panel-light: #263B31;
+      --line: #354238;
+      --text: #F1F0E9;
+      --muted: #A9B0A8;
+      --accent: #879B88;
+      --green: #879B88;
+      --gold: #D0B88A;
+      --red: #B77D7D;
+      --amber: #D1AC70;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(ellipse at 8% -10%, rgba(79, 112, 225, .19), transparent 34rem),
+        radial-gradient(ellipse at 94% 24%, rgba(37, 173, 170, .10), transparent 31rem),
+        var(--bg);
+      color: var(--text);
+      font: 15px/1.55 Inter, "Segoe UI", system-ui, sans-serif;
+      letter-spacing: .005em;
+      -webkit-font-smoothing: antialiased;
+    }
+    button, input, select { font: inherit; }
+    button { cursor: pointer; }
+    .layout { max-width: 1280px; margin: auto; padding: 28px 24px 48px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 28px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; color: white; font-weight: 800; background: linear-gradient(140deg, #76a8ff, #4a70df); }
+    h1, h2, p { margin-top: 0; }
+    h1 { margin-bottom: 2px; font-size: 23px; }
+    header p, .muted { color: var(--muted); margin: 0; font-size: 13px; }
+    .connection { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); }
+    nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+    nav button, .button, .secondary, .danger { border: 1px solid var(--line); border-radius: 8px; padding: 9px 13px; background: var(--panel); color: var(--text); }
+    nav button.active { color: #dce8ff; border-color: #537bc0; background: #1c2a40; }
+    .button { border-color: #5d8ceb; background: #4f7bd4; font-weight: 650; }
+    .secondary { color: #dce5f0; }
+    .danger { color: var(--red); }
+    .page { display: none; }
+    .page.active { display: block; }
+    .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 16px; }
+    .card { border: 1px solid var(--line); border-radius: 12px; background: var(--panel); padding: 18px; }
+    .metric-label { color: var(--muted); font-size: 13px; }
+    .metric-value { margin-top: 5px; font-size: 27px; font-weight: 700; }
+    .section-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+    .section-heading h2 { margin: 0; font-size: 18px; }
+    .toolbar { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+    input, select { min-height: 39px; border: 1px solid var(--line); border-radius: 7px; background: #0f1722; color: var(--text); padding: 8px 10px; outline: none; }
+    input:focus, select:focus { border-color: var(--accent); }
+    .search { min-width: 220px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 650px; }
+    th, td { padding: 12px 10px; text-align: left; border-bottom: 1px solid var(--line); }
+    th { color: var(--muted); font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .06em; }
+    td { font-size: 13px; }
+    tr:last-child td { border-bottom: 0; }
+    .status { display: inline-block; border-radius: 20px; padding: 3px 8px; color: var(--green); background: #163327; font-size: 11px; }
+    .status.low { color: var(--amber); background: #392e1b; }
+    .status.out { color: var(--red); background: #3a2028; }
+    .row-actions { display: flex; align-items: center; gap: 6px; }
+    .row-actions input { width: 68px; min-height: 33px; }
+    .row-actions button { padding: 6px 9px; }
+    .grid-two { display: grid; grid-template-columns: 1.15fr .85fr; gap: 14px; }
+    .alert, .history-item { padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .alert:last-child, .history-item:last-child { border-bottom: 0; }
+    .alert { color: var(--amber); }
+    .history-item small { color: var(--muted); display: block; }
+    .empty { color: var(--muted); padding: 24px 8px; text-align: center; }
+    dialog { width: min(440px, calc(100% - 28px)); border: 1px solid var(--line); border-radius: 12px; background: var(--panel); color: var(--text); padding: 20px; }
+    dialog::backdrop { background: #05080dbb; }
+    dialog h2 { margin: 0 0 16px; font-size: 19px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    label { color: var(--muted); font-size: 12px; }
+    label input { display: block; width: 100%; margin-top: 5px; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+    #message { position: fixed; right: 20px; bottom: 20px; z-index: 5; max-width: 360px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-light); padding: 12px 16px; opacity: 0; transform: translateY(10px); transition: .2s; pointer-events: none; }
+    #message.show { opacity: 1; transform: none; }
+    #message.error { border-color: #8d4551; }
+    header {
+      padding: 5px 2px 22px;
+      border-bottom: 1px solid rgba(140, 161, 202, .13);
+    }
+    .logo {
+      border: 1px solid rgba(174, 193, 255, .36);
+      background: linear-gradient(140deg, #73a4ff 0%, #7769e9 55%, #39c7c1 120%);
+      box-shadow: 0 8px 26px rgba(89, 113, 231, .28), inset 0 1px 0 rgba(255,255,255,.28);
+    }
+    h1, h2 { font-family: Inter, "Segoe UI", system-ui, sans-serif; letter-spacing: -.025em; }
+    h1 { font-weight: 750; }
+    h2 { font-weight: 680; }
+    .connection {
+      border: 1px solid rgba(74, 217, 192, .18);
+      border-radius: 999px;
+      background: linear-gradient(120deg, rgba(42, 170, 161, .08), rgba(91, 109, 207, .08));
+      padding: 8px 12px;
+    }
+    .dot { box-shadow: 0 0 12px rgba(74, 217, 192, .72); }
+    nav {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      padding: 6px;
+      border: 1px solid rgba(133, 154, 195, .16);
+      border-radius: 13px;
+      background: linear-gradient(120deg, rgba(19, 28, 44, .9), rgba(16, 24, 39, .82));
+      box-shadow: 0 10px 28px rgba(0, 0, 0, .16), inset 0 1px 0 rgba(255,255,255,.025);
+      backdrop-filter: blur(12px);
+    }
+    nav button, .button, .secondary, .danger {
+      border-radius: 9px;
+      transition: transform .18s ease, box-shadow .2s ease, border-color .2s ease, background .2s ease, color .2s ease;
+    }
+    nav button {
+      border-color: transparent;
+      background: transparent;
+      color: #a7b3c8;
+      font-weight: 600;
+      text-align: center;
+    }
+    nav button:hover {
+      color: #eef2ff;
+      border-color: rgba(130, 162, 255, .24);
+      background: rgba(103, 128, 205, .10);
+      transform: translateY(-1px);
+    }
+    nav button.active {
+      color: #f1f4ff;
+      border-color: rgba(130, 162, 255, .38);
+      background: linear-gradient(115deg, rgba(86, 124, 224, .3), rgba(116, 87, 206, .22), rgba(46, 159, 159, .12));
+      box-shadow: 0 5px 18px rgba(79, 104, 210, .16), inset 0 1px 0 rgba(255,255,255,.07);
+    }
+    .card {
+      position: relative;
+      overflow: hidden;
+      border-color: rgba(133, 154, 195, .17);
+      border-radius: 15px;
+      background: linear-gradient(145deg, rgba(22, 32, 50, .98), rgba(14, 21, 34, .98) 72%);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, .19), inset 0 1px 0 rgba(255,255,255,.035);
+      transition: transform .22s ease, border-color .22s ease, box-shadow .22s ease;
+      animation: card-arrive .42s ease both;
+    }
+    .card::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto;
+      height: 1px;
+      pointer-events: none;
+      background: linear-gradient(90deg, transparent, rgba(117, 153, 255, .44), rgba(83, 207, 197, .26), transparent);
+      opacity: .8;
+    }
+    .card:hover {
+      border-color: rgba(126, 157, 241, .29);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, .24), 0 0 22px rgba(88, 117, 220, .055), inset 0 1px 0 rgba(255,255,255,.045);
+      transform: translateY(-2px);
+    }
+    .metrics .card:nth-child(1) { background: linear-gradient(140deg, rgba(36, 57, 98, .62), rgba(16, 23, 37, .98) 70%); }
+    .metrics .card:nth-child(2) { background: linear-gradient(140deg, rgba(52, 48, 101, .53), rgba(16, 23, 37, .98) 70%); }
+    .metrics .card:nth-child(3) { background: linear-gradient(140deg, rgba(28, 83, 87, .48), rgba(16, 23, 37, .98) 70%); }
+    .metric-label { letter-spacing: .025em; }
+    .metric-value { font-variant-numeric: tabular-nums; letter-spacing: -.035em; }
+    .button {
+      border-color: rgba(140, 166, 255, .55);
+      background: linear-gradient(115deg, #557fe3, #7069d7 70%, #527fba);
+      box-shadow: 0 7px 20px rgba(74, 101, 207, .2), inset 0 1px 0 rgba(255,255,255,.18);
+      color: #fff;
+      font-weight: 650;
+    }
+    .button:hover {
+      border-color: rgba(183, 199, 255, .8);
+      box-shadow: 0 10px 26px rgba(81, 109, 220, .32), 0 0 15px rgba(100, 125, 232, .15), inset 0 1px 0 rgba(255,255,255,.22);
+      transform: translateY(-1px);
+    }
+    .secondary {
+      border-color: rgba(129, 151, 194, .24);
+      background: linear-gradient(135deg, rgba(28, 40, 60, .95), rgba(20, 29, 45, .95));
+      color: #d3ddf0;
+    }
+    .secondary:hover {
+      border-color: rgba(110, 169, 236, .52);
+      background: linear-gradient(135deg, rgba(37, 56, 83, .98), rgba(30, 39, 67, .98));
+      box-shadow: 0 6px 18px rgba(55, 107, 175, .14);
+      transform: translateY(-1px);
+    }
+    .danger {
+      border-color: rgba(255, 123, 150, .24);
+      background: linear-gradient(135deg, rgba(68, 34, 51, .42), rgba(28, 25, 39, .92));
+    }
+    .danger:hover {
+      border-color: rgba(255, 123, 150, .58);
+      background: linear-gradient(135deg, rgba(97, 42, 65, .56), rgba(39, 28, 46, .96));
+      box-shadow: 0 6px 18px rgba(182, 63, 107, .14);
+      transform: translateY(-1px);
+    }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid rgba(117, 159, 255, .82);
+      outline-offset: 2px;
+    }
+    input, select {
+      border-color: rgba(132, 153, 194, .2);
+      border-radius: 9px;
+      background: linear-gradient(145deg, rgba(11, 17, 29, .96), rgba(14, 22, 35, .96));
+      transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+    }
+    input:hover, select:hover { border-color: rgba(130, 162, 255, .38); }
+    input:focus, select:focus {
+      border-color: #819cff;
+      background: #101a2a;
+      box-shadow: 0 0 0 3px rgba(110, 143, 239, .13), 0 0 18px rgba(92, 130, 235, .09);
+    }
+    th {
+      border-bottom-color: rgba(133, 154, 195, .2);
+      background: rgba(19, 28, 43, .52);
+      color: #aab8cf;
+      letter-spacing: .085em;
+    }
+    td { border-bottom-color: rgba(133, 154, 195, .12); }
+    tbody tr { transition: background .18s ease; }
+    tbody tr:hover { background: linear-gradient(90deg, rgba(83, 117, 204, .09), rgba(50, 152, 155, .045)); }
+    .status {
+      border: 1px solid rgba(74, 217, 192, .16);
+      background: linear-gradient(120deg, rgba(36, 142, 131, .17), rgba(33, 99, 114, .14));
+      color: #69e2cc;
+      font-weight: 650;
+    }
+    .status.low {
+      border-color: rgba(243, 189, 114, .17);
+      background: rgba(160, 112, 39, .14);
+    }
+    .status.out {
+      border-color: rgba(255, 123, 150, .18);
+      background: rgba(157, 53, 78, .15);
+    }
+    .alert, .history-item { border-bottom-color: rgba(133, 154, 195, .14); }
+    .alert {
+      border-left: 2px solid rgba(243, 189, 114, .58);
+      border-radius: 0 8px 8px 0;
+      background: linear-gradient(90deg, rgba(149, 105, 37, .1), transparent 80%);
+      padding-left: 12px;
+    }
+    .history-item { transition: background .18s ease; }
+    .history-item:hover { background: rgba(102, 132, 205, .055); }
+    .page.active { animation: page-fade .26s ease both; }
+    dialog {
+      border-color: rgba(130, 156, 222, .27);
+      border-radius: 16px;
+      background: linear-gradient(145deg, #172238, #101725 72%);
+      box-shadow: 0 28px 90px rgba(0, 0, 0, .58), 0 0 32px rgba(94, 116, 218, .12), inset 0 1px 0 rgba(255,255,255,.055);
+    }
+    dialog::backdrop { background: rgba(4, 7, 14, .74); backdrop-filter: blur(5px); }
+    #message {
+      border-color: rgba(133, 154, 195, .22);
+      border-radius: 11px;
+      background: linear-gradient(135deg, #1a2841, #171d32);
+      box-shadow: 0 12px 34px rgba(0,0,0,.32), 0 0 18px rgba(93, 120, 224, .1);
+    }
+    #message.error { border-color: rgba(255, 123, 150, .52); }
+    @keyframes card-arrive {
+      from { opacity: .55; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes page-fade {
+      from { opacity: .72; }
+      to { opacity: 1; }
+    }
+    @media (max-width: 720px) {
+      header .brand h1 { font-size: 20px; white-space: nowrap; }
+      nav { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 5px; }
+      nav button { padding: 9px 10px; }
+      .card { border-radius: 13px; padding: 16px; }
+      .card:hover { transform: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+      }
+    }
+    @media (max-width: 720px) {
+      .layout { padding: 18px 13px 34px; }
+      header { align-items: flex-start; }
+      .connection { display: none; }
+      .metrics { grid-template-columns: 1fr; gap: 9px; }
+      .metric-value { font-size: 23px; }
+      .grid-two { grid-template-columns: 1fr; }
+      .section-heading { align-items: flex-start; flex-direction: column; }
+      .toolbar, .toolbar input, .toolbar select { width: 100%; }
+      .form-grid { grid-template-columns: 1fr; }
+    }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: Inter, Manrope, "Segoe UI", system-ui, sans-serif;
+      position: relative;
+      isolation: isolate;
+    }
+    .layout { position: relative; z-index: 1; }
+    body::before, body::after {
+      content: "";
+      position: fixed;
+      inset: -5%;
+      z-index: 0;
+      pointer-events: none;
+      will-change: transform;
+    }
+    body::before {
+      opacity: .12;
+      background:
+        radial-gradient(circle at 9% 18%, rgba(208, 184, 138, .72) 0 1px, transparent 1.8px),
+        radial-gradient(circle at 17% 71%, rgba(208, 184, 138, .58) 0 1px, transparent 1.8px),
+        radial-gradient(circle at 28% 42%, rgba(208, 184, 138, .68) 0 1px, transparent 1.8px),
+        radial-gradient(circle at 37% 86%, rgba(208, 184, 138, .52) 0 1px, transparent 1.8px),
+        radial-gradient(circle at 46% 20%, rgba(208, 184, 138, .62) 0 1px, transparent 1.8px),
+        radial-gradient(circle at 54% 62%, rgba(208, 184, 138, .72) 0 1px, transparent 1.8px),
+        radial-gradient(circle at 63% 34%, rgba(208, 184, 138, .56) 0 1px, transparent 1.8px),
+        radial-gradient(circle at 71% 79%, rgba(208, 184, 138, .66) 0 1px, transparent 1.8px),
+        radial-gradient(circle at 82% 17%, rgba(208, 184, 138, .58) 0 1px, transparent 1.8px),
+        radial-gradient(circle at 91% 53%, rgba(208, 184, 138, .7) 0 1px, transparent 1.8px);
+      animation: munafa-particle-drift 78s ease-in-out infinite alternate;
+    }
+    body::after {
+      opacity: .14;
+      filter: blur(38px);
+      background:
+        radial-gradient(ellipse 54% 36% at 20% 38%, rgba(38, 59, 49, .62), transparent 76%),
+        radial-gradient(ellipse 48% 31% at 76% 57%, rgba(135, 155, 136, .34), transparent 76%),
+        linear-gradient(116deg, transparent 13%, rgba(38, 59, 49, .15) 36%, rgba(135, 155, 136, .25) 50%, rgba(208, 184, 138, .11) 56%, rgba(38, 59, 49, .17) 69%, transparent 89%);
+      animation: munafa-aurora-flow 96s ease-in-out infinite alternate;
+    }
+    header { border-bottom-color: var(--line); }
+    .logo {
+      border: 1px solid #536456;
+      background: var(--panel-light);
+      color: var(--gold);
+      box-shadow: 0 5px 16px rgba(0, 0, 0, .22), inset 0 1px 0 rgba(241, 240, 233, .08);
+    }
+    h1, h2 { font-family: Inter, Manrope, "Segoe UI", system-ui, sans-serif; }
+    .logo {
+      font-family: Manrope, Inter, "Segoe UI", system-ui, sans-serif;
+      font-size: 19px;
+      letter-spacing: -.04em;
+    }
+    .brand-copy h1 {
+      color: var(--text);
+      font-family: Manrope, Inter, "Segoe UI", system-ui, sans-serif;
+      font-size: 22px;
+      font-weight: 750;
+      letter-spacing: .13em;
+    }
+    .brand-copy h1::after {
+      content: "";
+      display: block;
+      width: 30px;
+      height: 2px;
+      margin-top: 5px;
+      border-radius: 2px;
+      background: var(--gold);
+    }
+    .brand-tagline {
+      color: var(--gold);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: .015em;
+    }
+    .brand-subtitle {
+      display: block;
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 11px;
+      letter-spacing: .035em;
+    }
+    .connection {
+      border-color: rgba(135, 155, 136, .28);
+      background: rgba(38, 59, 49, .55);
+      color: var(--muted);
+    }
+    .dot {
+      background: var(--accent);
+      box-shadow: 0 0 0 3px rgba(135, 155, 136, .12);
+      animation: status-pulse 3s ease-in-out infinite;
+    }
+    nav {
+      border-color: var(--line);
+      background: rgba(34, 43, 37, .82);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, .14);
+      backdrop-filter: blur(8px);
+    }
+    nav button {
+      color: var(--muted);
+      border-color: transparent;
+      background: transparent;
+    }
+    nav button:hover {
+      color: var(--text);
+      border-color: rgba(135, 155, 136, .25);
+      background: rgba(38, 59, 49, .46);
+      transform: none;
+    }
+    nav button.active {
+      color: var(--text);
+      border-color: #46594a;
+      background: var(--panel-light);
+      box-shadow: inset 0 -2px 0 var(--gold);
+    }
+    .card {
+      border-color: var(--line);
+      border-radius: 14px;
+      background: var(--panel);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, .16);
+      transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease;
+    }
+    .card::before {
+      background: linear-gradient(90deg, transparent, rgba(208, 184, 138, .22), transparent);
+      opacity: .5;
+    }
+    .card:hover {
+      border-color: #4b5c4d;
+      box-shadow: 0 11px 26px rgba(0, 0, 0, .21);
+      transform: translateY(-1px);
+    }
+    .metrics .card:nth-child(1),
+    .metrics .card:nth-child(2),
+    .metrics .card:nth-child(3) { background: var(--panel); }
+    .metric-label { color: var(--muted); }
+    .metric-value { color: var(--gold); }
+    .button {
+      border-color: #9cad9b;
+      background: var(--accent);
+      color: #171C19;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, .16);
+    }
+    .button:hover {
+      border-color: #aabbab;
+      background: #95a795;
+      color: #171C19;
+      box-shadow: 0 6px 15px rgba(0, 0, 0, .2);
+      transform: translateY(-1px);
+    }
+    .secondary {
+      border-color: #465448;
+      background: var(--panel-light);
+      color: var(--text);
+    }
+    .secondary:hover {
+      border-color: var(--gold);
+      background: #2b4034;
+      color: var(--gold);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, .16);
+      transform: translateY(-1px);
+    }
+    .danger {
+      border-color: #58413f;
+      background: #302725;
+      color: #C58D8A;
+    }
+    .danger:hover {
+      border-color: #8A6260;
+      background: #3A2D2A;
+      color: #D4A09C;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, .16);
+      transform: translateY(-1px);
+    }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline-color: var(--gold);
+    }
+    input, select {
+      border-color: var(--line);
+      background: #1B241E;
+      color: var(--text);
+    }
+    input:hover, select:hover { border-color: #536456; }
+    input:focus, select:focus {
+      border-color: var(--accent);
+      background: #1B241E;
+      box-shadow: 0 0 0 3px rgba(135, 155, 136, .15);
+    }
+    th {
+      border-bottom-color: var(--line);
+      background: rgba(38, 59, 49, .34);
+      color: var(--accent);
+    }
+    td { border-bottom-color: rgba(53, 66, 56, .8); }
+    tbody tr:hover { background: rgba(38, 59, 49, .34); }
+    .status {
+      border: 1px solid rgba(135, 155, 136, .28);
+      background: rgba(135, 155, 136, .14);
+      color: #B7C5B6;
+    }
+    .status.low {
+      border-color: rgba(209, 172, 112, .28);
+      background: rgba(209, 172, 112, .13);
+      color: #D7B97E;
+    }
+    .status.out {
+      border-color: rgba(183, 125, 125, .3);
+      background: rgba(126, 67, 67, .2);
+      color: #C8908D;
+    }
+    .alert, .history-item { border-bottom-color: rgba(53, 66, 56, .8); }
+    .alert {
+      border-left-color: var(--gold);
+      background: rgba(208, 184, 138, .055);
+      color: #D7C397;
+    }
+    .history-item:hover { background: rgba(38, 59, 49, .25); }
+    dialog {
+      border-color: #465448;
+      background: var(--panel);
+      box-shadow: 0 22px 65px rgba(0, 0, 0, .45);
+      animation: modal-arrive .2s ease both;
+    }
+    dialog::backdrop { background: rgba(8, 12, 9, .72); }
+    #message {
+      border-color: #465448;
+      background: var(--panel-light);
+      box-shadow: 0 10px 26px rgba(0, 0, 0, .28);
+    }
+    #message.error { border-color: #8A6260; }
+    @keyframes status-pulse {
+      0%, 100% { box-shadow: 0 0 0 3px rgba(135, 155, 136, .10); }
+      50% { box-shadow: 0 0 0 5px rgba(135, 155, 136, .04); }
+    }
+    @keyframes modal-arrive {
+      from { opacity: 0; transform: translateY(5px) scale(.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes munafa-particle-drift {
+      from { transform: translate3d(-.35%, .3%, 0); }
+      to { transform: translate3d(.45%, -.4%, 0); }
+    }
+    @keyframes munafa-aurora-flow {
+      0% { transform: translate3d(-1.8%, .8%, 0) scale(1); }
+      50% { transform: translate3d(.6%, -.5%, 0) scale(1.025); }
+      100% { transform: translate3d(1.8%, .9%, 0) scale(1.035); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+      }
+      body::before, body::after { animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="layout">
+    <header>
+      <div class="brand">
+        <div class="logo" aria-hidden="true">M</div>
+        <div class="brand-copy">
+          <h1>MUNAFA</h1>
+          <p class="brand-tagline">Stock Par Nazar, Karobar Par Control.</p>
+          <span class="brand-subtitle">Smart Inventory &amp; Stock Management</span>
+        </div>
+      </div>
+      <div class="connection"><span class="dot"></span> Connected to Java backend</div>
+    </header>
+
+    <nav aria-label="Main sections">
+      <button class="active" data-page="dashboard">Dashboard</button>
+      <button data-page="products">Product Management</button>
+      <button data-page="alerts">Stock Alerts</button>
+      <button data-page="sales">Sales Management</button>
+    </nav>
+
+    <section class="page active" id="dashboard">
+      <div class="metrics">
+        <article class="card"><div class="metric-label">Total products</div><div class="metric-value" id="productCount">0</div></article>
+        <article class="card"><div class="metric-label">Low / out of stock</div><div class="metric-value" id="lowStockCount">0</div></article>
+        <article class="card"><div class="metric-label">Today's sales</div><div class="metric-value" id="todaySales">Rs. 0.00</div></article>
+      </div>
+      <article class="card">
+        <div class="section-heading"><h2>Products</h2><button class="button" data-open-add>＋ Add Product</button></div>
+        <div class="toolbar" style="margin-bottom:12px">
+          <input class="search" id="search" type="search" placeholder="Search product by name">
+          <select id="filter"><option value="">All stock</option><option>LOW STOCK</option><option>OUT OF STOCK</option><option>AVAILABLE</option></select>
+          <select id="sort"><option value="">Default order</option><option value="name">Sort by name</option><option value="quantity">Sort by quantity</option></select>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Quantity</th><th>Status</th><th>Actions</th></tr></thead><tbody id="productRows"></tbody></table></div>
+      </article>
+      <div class="grid-two" style="margin-top:14px">
+        <article class="card"><div class="section-heading"><h2>Stock alerts</h2><button class="secondary" data-page-link="alerts">View all</button></div><div id="dashboardAlerts"></div></article>
+        <article class="card"><div class="section-heading"><h2>Recent sales</h2><button class="secondary" data-page-link="sales">View all</button></div><div id="dashboardSales"></div></article>
+      </div>
+    </section>
+
+    <section class="page" id="products">
+      <article class="card">
+        <div class="section-heading"><h2>Product Management</h2><button class="button" data-open-add>＋ Add Product</button></div>
+        <p class="muted" style="margin-bottom:14px">Add products, update received stock, sell quantities, search, sort or delete products.</p>
+        <div class="table-wrap"><table><thead><tr><th>Product</th><th>Category</th><th>Price</th><th>Quantity</th><th>Status</th><th>Actions</th></tr></thead><tbody id="productRowsManagement"></tbody></table></div>
+      </article>
+    </section>
+
+    <section class="page" id="alerts">
+      <article class="card"><div class="section-heading"><div><h2>Stock Alerts</h2><span class="muted">Automatic at zero or 5 and below</span></div><button class="danger" id="clearAlerts">Clear history</button></div><div id="allAlerts"></div></article>
+    </section>
+
+    <section class="page" id="sales">
+      <article class="card"><div class="section-heading"><h2>Sales Management</h2><strong id="salesTotal">Rs. 0.00</strong></div><div id="allSales"></div></article>
+    </section>
+  </main>
+
+  <dialog id="addDialog">
+    <form id="addForm">
+      <h2>Add Product</h2>
+      <div class="form-grid">
+        <label>Name<input name="name" maxlength="70" required></label>
+        <label>Category<input name="category" maxlength="50" required></label>
+        <label>Price (Rs.)<input name="price" type="number" min="0" step="0.01" required></label>
+        <label>Quantity<input name="quantity" type="number" min="0" step="1" required></label>
+      </div>
+      <div class="dialog-actions"><button class="secondary" type="button" id="cancelAdd">Cancel</button><button class="button" type="submit">Add Product</button></div>
+    </form>
+  </dialog>
+
+  <div id="message" role="status"></div>
+  <script>
+    const $ = (selector) => document.querySelector(selector);
+    const state = { products: [], history: { sales: [], alerts: [], activities: [] } };
+    let apiBase = "";
+
+    async function request(url, options = {}) {
+      const bases = [...new Set([apiBase, "", "http://localhost:8080"])];
+      for (const base of bases) {
+        let response;
+        try {
+          response = await fetch(base + url, {
+            ...options,
+            headers: { "Content-Type": "application/json", ...(options.headers || {}) }
+          });
+        } catch (error) {
+          continue;
+        }
+        const text = await response.text();
+        let data;
+        try { data = text ? JSON.parse(text) : null; } catch (_) { data = null; }
+        if (!response.ok) {
+          if (response.status === 404 || !data) continue;
+          throw new Error(data.error || "Request failed.");
+        }
+        if (!data) continue;
+        apiBase = base;
+        return data;
+      }
+      throw new Error("Java backend se response nahi mila. Java app chala kar http://localhost:8080 kholen.");
+    }
+
+    function money(value) {
+      return "Rs. " + Number(value).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function safe(value) {
+      const node = document.createElement("span");
+      node.textContent = value == null ? "" : String(value);
+      return node.innerHTML;
+    }
+
+    let messageTimer;
+    function notify(text, error = false) {
+      const message = $("#message");
+      message.textContent = text;
+      message.classList.toggle("error", error);
+      message.classList.add("show");
+      clearTimeout(messageTimer);
+      messageTimer = setTimeout(() => message.classList.remove("show"), 2800);
+    }
+
+    async function reload() {
+      const params = new URLSearchParams();
+      if ($("#search").value.trim()) params.set("search", $("#search").value.trim());
+      if ($("#filter").value) params.set("filter", $("#filter").value);
+      if ($("#sort").value) params.set("sort", $("#sort").value);
+      try {
+        const [products, overview, history] = await Promise.all([
+          request("/api/products" + (params.size ? "?" + params.toString() : "")),
+          request("/api/overview"),
+          request("/api/history")
+        ]);
+        state.products = products;
+        state.history = history;
+        render(overview);
+      } catch (error) {
+        notify(error.message, true);
+      }
+    }
+
+    function productRows() {
+      if (!state.products.length) return '<tr><td class="empty" colspan="6">No products found. Add a product to get started.</td></tr>';
+      return state.products.map(product => {
+        const statusClass = product.status === "AVAILABLE" ? "" : product.status === "LOW STOCK" ? "low" : "out";
+        return `<tr>
+          <td><strong>${safe(product.name)}</strong></td>
+          <td>${safe(product.category)}</td>
+          <td>${money(product.price)}</td>
+          <td>${product.quantity}</td>
+          <td><span class="status ${statusClass}">${safe(product.status)}</span></td>
+          <td><div class="row-actions">
+            <input aria-label="Quantity to add or sell for ${safe(product.name)}" type="number" min="1" step="1" placeholder="Qty">
+            <button class="secondary" data-restock="${product.id}">Add</button>
+            <button class="secondary" data-sell="${product.id}">Sell</button>
+            <button class="danger" data-delete="${product.id}">Delete</button>
+          </div></td>
+        </tr>`;
+      }).join("");
+    }
+
+    function historyRows(items, emptyText, sales = false) {
+      if (!items.length) return `<div class="empty">${emptyText}</div>`;
+      return items.map(item => {
+        if (!sales) return `<div class="alert">${safe(item)}</div>`;
+        return `<div class="history-item"><strong>${safe(item.productName)}</strong> · ${item.quantity} sold · ${money(item.totalAmount)}<small>${safe(item.dateTime)}</small></div>`;
+      }).join("");
+    }
+
+    function render(overview) {
+      $("#productCount").textContent = overview.productCount;
+      $("#lowStockCount").textContent = overview.lowStockCount;
+      $("#todaySales").textContent = money(overview.todaySales);
+      const rows = productRows();
+      $("#productRows").innerHTML = rows;
+      $("#productRowsManagement").innerHTML = rows;
+      const alerts = historyRows(state.history.alerts, "No stock alerts yet.");
+      const sales = historyRows(state.history.sales, "No sales recorded yet.", true);
+      $("#dashboardAlerts").innerHTML = state.history.alerts.slice(0, 4).map(alert => `<div class="alert">${safe(alert)}</div>`).join("") || '<div class="empty">No stock alerts yet.</div>';
+      $("#allAlerts").innerHTML = alerts;
+      $("#dashboardSales").innerHTML = state.history.sales.slice(0, 3).map(sale => `<div class="history-item"><strong>${safe(sale.productName)}</strong> · ${sale.quantity} sold · ${money(sale.totalAmount)}</div>`).join("") || '<div class="empty">No sales recorded yet.</div>';
+      $("#allSales").innerHTML = sales;
+      $("#salesTotal").textContent = money(state.history.todaySales);
+    }
+
+    async function performAction(button, action) {
+      const row = button.closest("tr");
+      const quantity = Number(row.querySelector("input").value);
+      if (!Number.isInteger(quantity) || quantity <= 0) {
+        notify("Enter a whole quantity greater than zero.", true);
+        return;
+      }
+      try {
+        if (action === "restock") {
+          await request(`/api/products/${button.dataset.restock}/stock`, { method: "POST", body: JSON.stringify({ quantity }) });
+          notify("Stock quantity updated.");
+        } else {
+          const result = await request(`/api/products/${button.dataset.sell}/sell`, { method: "POST", body: JSON.stringify({ quantity }) });
+          notify(`Sale complete. Total: ${money(result.total)}`);
+        }
+        await reload();
+      } catch (error) {
+        notify(error.message, true);
+      }
+    }
+
+    document.querySelectorAll("nav button").forEach(button => button.addEventListener("click", () => {
+      document.querySelectorAll("nav button").forEach(item => item.classList.toggle("active", item === button));
+      document.querySelectorAll(".page").forEach(page => page.classList.toggle("active", page.id === button.dataset.page));
+    }));
+
+    document.addEventListener("click", async event => {
+      const open = event.target.closest("[data-open-add]");
+      if (open) $("#addDialog").showModal();
+      const pageLink = event.target.closest("[data-page-link]");
+      if (pageLink) document.querySelector(`[data-page="${pageLink.dataset.pageLink}"]`).click();
+      const restock = event.target.closest("[data-restock]");
+      if (restock) await performAction(restock, "restock");
+      const sell = event.target.closest("[data-sell]");
+      if (sell) await performAction(sell, "sell");
+      const remove = event.target.closest("[data-delete]");
+      if (remove && confirm("Delete this product?")) {
+        try {
+          await request(`/api/products/${remove.dataset.delete}`, { method: "DELETE" });
+          notify("Product deleted.");
+          await reload();
+        } catch (error) { notify(error.message, true); }
+      }
+      if (event.target.closest("#clearAlerts")) {
+        if (!state.history.alerts.length) return;
+        if (!confirm("Delete all low-stock and out-of-stock alert history?")) return;
+        try {
+          await request("/api/history/alerts", { method: "DELETE" });
+          notify("Stock alert history cleared.");
+          await reload();
+        } catch (error) { notify(error.message, true); }
+      }
+    });
+
+    $("#addForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const values = Object.fromEntries(new FormData(form));
+      values.price = Number(values.price);
+      values.quantity = Number(values.quantity);
+      try {
+        await request("/api/products", { method: "POST", body: JSON.stringify(values) });
+        form.reset();
+        $("#addDialog").close();
+        notify("Product added.");
+        await reload();
+      } catch (error) { notify(error.message, true); }
+    });
+
+    $("#cancelAdd").addEventListener("click", () => $("#addDialog").close());
+    $("#search").addEventListener("input", reload);
+    $("#filter").addEventListener("change", reload);
+    $("#sort").addEventListener("change", reload);
+
+    reload();
+  </script>
+</body>
+</html>
