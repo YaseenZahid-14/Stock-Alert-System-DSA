@@ -473,6 +473,21 @@
       box-shadow: 0 4px 12px rgba(0, 0, 0, .16);
       transform: translateY(-1px);
     }
+    .row-actions button.danger[data-delete] {
+      border-color: rgba(208, 184, 138, .42);
+      background: #222B25;
+      color: #F1F0E9;
+      box-shadow: none;
+      transform: none;
+      transition: background .18s ease, border-color .18s ease, color .18s ease;
+    }
+    .row-actions button.danger[data-delete]:hover {
+      border-color: rgba(208, 184, 138, .68);
+      background: #2A342D;
+      color: #F1F0E9;
+      box-shadow: 0 0 10px rgba(208, 184, 138, .06);
+      transform: none;
+    }
     button:focus-visible, input:focus-visible, select:focus-visible {
       outline-color: var(--gold);
     }
